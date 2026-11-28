@@ -141,7 +141,7 @@
   - **Aceite:** `tests/test_cli.py` passa, inclusive o comando antigo sem os parâmetros novos.
   - **Commit:** —
 
-- [ ] **T-023** — Ponta a ponta: 7.2 refeita e 7.3 e 7.4 com os arquivos do envelope.
+- [x] **T-023** — Ponta a ponta: 7.2 refeita e 7.3 e 7.4 com os arquivos do envelope.
   - **Atende:** spec 7.2, 7.3, 7.4, spec 9
   - **Aceite:** `tests/test_e2e_exemplo.py` e `tests/test_e2e_envelope.py` passam.
   - **Commit:** —
