@@ -109,47 +109,47 @@
 - [x] **T-016** — Política lida do arquivo e resolvida pelo centro de custo; sai a política fixa no código.
   - **Atende:** RN-016, RN-002, RN-004, RN-008, spec 4.5, AMB-017, AMB-018, AMB-019, AMB-030, AMB-031, AMB-033
   - **Aceite:** `tests/test_rn016_centro_custo.py` passa; os testes antigos (padrão = números da v3) continuam passando, exceto os previstos no D-004.
-  - **Commit:** —
+  - **Commit:** `55a92a5`
 
 - [x] **T-017** — Categoria com limite 0 no centro de custo é recusada antes da nota.
   - **Atende:** RN-018, AMB-020, AMB-021
   - **Aceite:** `tests/test_rn018_nao_reembolsavel.py` passa.
-  - **Commit:** —
+  - **Commit:** `3daf6aa`
 
 - [x] **T-018** — Viagem cobre as noites da hospedagem; percentual vem do arquivo.
   - **Atende:** RN-010, AMB-022, AMB-032
   - **Aceite:** testes novos de AMB-032 em `tests/test_rn010_viagem.py` passam.
-  - **Commit:** —
+  - **Commit:** `295cbee`
 
 - [x] **T-019** — Campo `moeda` na entrada e arquivo de câmbio com busca da cotação.
   - **Atende:** RN-017 (leitura e busca), RN-014, AMB-024, AMB-025, AMB-028, spec 4.1, 4.5
   - **Aceite:** `tests/test_rn017_cambio.py` passa.
-  - **Commit:** —
+  - **Commit:** `c6cdfc6`
 
 - [x] **T-020** — Conversão para reais antes das regras; moeda sem cotação; nota e duplicata em reais.
   - **Atende:** RN-017, RN-001, RN-006, RN-007, AMB-023, AMB-025, AMB-026, AMB-027
   - **Aceite:** `tests/test_rn017_conversao.py` passa.
-  - **Commit:** —
+  - **Commit:** `516aacb`
 
 - [x] **T-021** — Saída com `centro_custo_aplicado`, `moeda`, `taxa_cambio`, `data_cotacao` e justificativa com a conversão.
   - **Atende:** spec 4.2, 4.3, RN-012, RN-017
   - **Aceite:** `tests/test_rn012_justificativa.py` atualizado passa.
-  - **Commit:** —
+  - **Commit:** `362aab5`
 
 - [x] **T-022** — CLI com `--politica` e `--cambio` opcionais, padrão em `exemplos/envelope/`, código 2 para arquivo com problema.
   - **Atende:** spec 4.5, AMB-029, AMB-030, interface fixa
   - **Aceite:** `tests/test_cli.py` passa, inclusive o comando antigo sem os parâmetros novos.
-  - **Commit:** —
+  - **Commit:** `39ed732`
 
 - [x] **T-023** — Ponta a ponta: 7.2 refeita e 7.3 e 7.4 com os arquivos do envelope.
   - **Atende:** spec 7.2, 7.3, 7.4, spec 9
   - **Aceite:** `tests/test_e2e_exemplo.py` e `tests/test_e2e_envelope.py` passam.
-  - **Commit:** —
+  - **Commit:** `1428ee7`
 
 - [x] **T-024** — README e CLAUDE.md atualizados para a v4.
   - **Atende:** spec 9 (último critério)
   - **Aceite:** seguir o README do zero roda os três arquivos de exemplo e os testes.
-  - **Commit:** —
+  - **Commit:** `5232bb4`
 
 ---
 

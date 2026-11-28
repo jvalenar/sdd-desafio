@@ -59,7 +59,26 @@ O que deve quebrar (previsto antes de mexer no código):
 Tasks afetadas: T-003 (política como dados), T-010 (viagem), T-011 (saída),
 T-012 (CLI), T-013 (ponta a ponta). Novas tasks: T-016 a T-024.
 
-Custo: preenchido ao fim da implementação, no próprio tasks.md e no RELATORIO.md.
+Custo (medido ao fim, commits `b37fe16` a `5232bb4`):
+
+- Código: 6 arquivos de `src/`, +332/−53. Um arquivo novo (`cambio.py`); `politica.py`
+  reescrito (de constante para leitura de arquivo). No `motor.py` entraram dois
+  passos novos (3.2 e 5) e mudaram a marcação de viagem e a chave de duplicata;
+  a estrutura de um passo por regra ficou igual. `normalizacao.py` não mudou.
+- Testes: 5 arquivos novos e 7 alterados, +645/−31. Total de 185 para 225.
+- Docs: spec, DECISIONS, plan, tasks, README e CLAUDE.md, +643/−118.
+
+Previsto × quebrado: previ 3 testes quebrando (e2e, rn002, rn012) e quebraram
+esses 3 por comportamento. Quebrou também um que eu não previ:
+`test_rn013_ordem.py`, por assinatura e não por regra (o motor passou a exigir a
+política como parâmetro). O `conftest.py` mudou para carregar a v4 real. Os
+outros 124 testes passaram sem nenhuma alteração, o que confirma que o padrão da
+v4 é igual à v3 e que a mudança ficou contida.
+
+O que a arquitetura absorveu de graça: a política já era um objeto passado por
+parâmetro (plan §4), então a troca da v3 pela v4 foi trocar quem constrói o
+objeto. O que resistiu: a "categoria por diária" era um texto só e virou um
+conjunto vindo do arquivo; a viagem ignorava as diárias (AMB-032).
 
 ---
 
