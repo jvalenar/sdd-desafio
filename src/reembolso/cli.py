@@ -29,6 +29,10 @@ def calcular(caminho_entrada: str, caminho_saida: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # No Windows a saída padrão usa cp1252, que não codifica '→' (falha vista em 28/11).
+    for fluxo in (sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="reembolso",
                                      description="Motor de cálculo de reembolso (política v3)")
     sub = parser.add_subparsers(dest="comando", required=True)

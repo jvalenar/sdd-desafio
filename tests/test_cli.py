@@ -10,9 +10,10 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 
 def _rodar(*args):
-    env = {**os.environ, "PYTHONPATH": str(RAIZ / "src")}
+    # PYTHONIOENCODING=cp1252 simula o console do Windows (fix T-012).
+    env = {**os.environ, "PYTHONPATH": str(RAIZ / "src"), "PYTHONIOENCODING": "cp1252"}
     return subprocess.run([sys.executable, "-m", "reembolso", *args],
-                          capture_output=True, text=True, env=env)
+                          capture_output=True, text=True, encoding="utf-8", env=env)
 
 
 def test_cli_calcular_escreve_json_de_saida(tmp_path):
@@ -20,12 +21,12 @@ def test_cli_calcular_escreve_json_de_saida(tmp_path):
     ent.write_text(entrada_json(despesa(valor=72.5)), encoding="utf-8")
     p = _rodar("calcular", "--input", str(ent), "--output", str(sai))
     assert p.returncode == 0, p.stderr
-    assert json.loads(sai.read_text())["itens"][0]["valor_reembolsavel"] == 60.0
+    assert json.loads(sai.read_text(encoding="utf-8"))["itens"][0]["valor_reembolsavel"] == 60.0
 
 
 def test_rn013_duas_execucoes_geram_arquivos_identicos(tmp_path):
     ent = tmp_path / "e.json"
-    ent.write_text((RAIZ / "exemplos" / "despesas-exemplo.json").read_text(), encoding="utf-8")
+    ent.write_text((RAIZ / "exemplos" / "despesas-exemplo.json").read_text(encoding="utf-8"), encoding="utf-8")
     for nome in ("a.json", "b.json"):
         assert _rodar("calcular", "--input", str(ent), "--output", str(tmp_path / nome)).returncode == 0
     assert (tmp_path / "a.json").read_bytes() == (tmp_path / "b.json").read_bytes()
