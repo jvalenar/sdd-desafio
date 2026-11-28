@@ -126,7 +126,7 @@
   - **Aceite:** `tests/test_rn017_cambio.py` passa.
   - **Commit:** —
 
-- [ ] **T-020** — Conversão para reais antes das regras; moeda sem cotação; nota e duplicata em reais.
+- [x] **T-020** — Conversão para reais antes das regras; moeda sem cotação; nota e duplicata em reais.
   - **Atende:** RN-017, RN-001, RN-006, RN-007, AMB-023, AMB-025, AMB-026, AMB-027
   - **Aceite:** `tests/test_rn017_conversao.py` passa.
   - **Commit:** —

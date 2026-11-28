@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from decimal import Decimal
 
+from .cambio import Cambio
 from .entrada import Despesa, Entrada
 from .normalizacao import (arredondar, diarias_da_descricao, normalizar_categoria,
                            normalizar_fornecedor)
@@ -37,6 +38,10 @@ class Avaliacao:
     duplicata_de: str | None = None
     observacoes: list[str] = field(default_factory=list)
     diarias: int = 1                   # RN-015; só relevante para hospedagem
+    moeda: str = "BRL"                 # RN-017
+    taxa_cambio: Decimal | None = None
+    data_cotacao: object = None        # date | None
+    sem_cotacao: bool = False          # RN-017 / AMB-025
 
     @property
     def pendente(self) -> bool:
@@ -54,12 +59,26 @@ class Avaliacao:
 
 
 # ---------------------------------------------------------------- passo 1
-def _normalizar(d: Despesa, politica: Politica) -> Avaliacao:
-    valor = arredondar(d.valor_informado)            # RN-001
+def _em_reais(d: Despesa, cambio: Cambio) -> tuple[Decimal, Decimal, object, bool]:
+    """RN-017: (valor exato em reais, taxa, data da cotação, sem_cotacao)."""
+    if d.moeda == "BRL":
+        return d.valor_informado, None, None, False
+    cot = cambio.cotacao(d.moeda, d.data)
+    if cot is None:                                  # AMB-025
+        return ZERO, None, None, True
+    return d.valor_informado * cot.taxa, cot.taxa, cot.data, False
+
+
+def _normalizar(d: Despesa, politica: Politica, cambio: Cambio) -> Avaliacao:
+    exato, taxa, data_cot, sem_cotacao = _em_reais(d, cambio)
+    valor = arredondar(exato)                        # RN-001, AMB-026: arredonda uma vez, em reais
     categoria = normalizar_categoria(d.categoria_informada)  # RN-002
-    a = Avaliacao(despesa=d, categoria=categoria, valor_solicitado=valor)
-    if valor != d.valor_informado:
+    a = Avaliacao(despesa=d, categoria=categoria, valor_solicitado=valor, moeda=d.moeda,
+                  taxa_cambio=taxa, data_cotacao=data_cot, sem_cotacao=sem_cotacao)
+    if not sem_cotacao and valor != exato:
         a.observacoes.append("VALOR_ARREDONDADO")
+    if data_cot is not None and data_cot != d.data:  # AMB-024
+        a.observacoes.append("COTACAO_DE_DATA_ANTERIOR")
     if categoria != d.categoria_informada:
         a.observacoes.append("CATEGORIA_NORMALIZADA")
     if categoria in politica.categorias_por_diaria:  # RN-015
@@ -73,13 +92,24 @@ def _normalizar(d: Despesa, politica: Politica) -> Avaliacao:
 # ---------------------------------------------------------------- passo 3.1
 def _valor_nao_positivo(fila: list[Avaliacao]) -> None:  # RN-003
     for a in fila:
-        if a.pendente and a.valor_solicitado <= ZERO:
+        # sem cotação o valor em reais é 0; o sinal vem do valor informado (AMB-025)
+        base = arredondar(a.despesa.valor_informado) if a.sem_cotacao else a.valor_solicitado
+        if a.pendente and base <= ZERO:
             a.recusar("VALOR_NAO_POSITIVO",
                       f"Valor {brl(a.valor_solicitado)} não é positivo; estornos e valores "
                       f"zerados não são reembolsáveis e não abatem outras despesas.")
 
 
 # ---------------------------------------------------------------- passo 3.2
+def _moeda_sem_cotacao(fila: list[Avaliacao]) -> None:  # RN-017 / AMB-025
+    for a in fila:
+        if a.pendente and a.sem_cotacao:
+            a.recusar("MOEDA_SEM_COTACAO",
+                      f"Não há cotação de {a.moeda} no arquivo de câmbio em {a.despesa.data} "
+                      f"nem antes dessa data; sem o valor em reais a despesa não pode ser avaliada.")
+
+
+# ---------------------------------------------------------------- passo 3.3
 def _categoria_fora(fila: list[Avaliacao], politica: Politica) -> None:  # RN-004
     aceitas = ", ".join(sorted(politica.categorias))
     for a in fila:
@@ -90,7 +120,7 @@ def _categoria_fora(fila: list[Avaliacao], politica: Politica) -> None:  # RN-00
                       f"{politica.centro_custo_aplicado} (aceitas: {aceitas}).")
 
 
-# ---------------------------------------------------------------- passo 3.3
+# ---------------------------------------------------------------- passo 3.4
 def _fora_do_periodo(fila: list[Avaliacao], entrada: Entrada) -> None:  # RN-005
     ini, fim = entrada.periodo.inicio, entrada.periodo.fim
     for a in fila:
@@ -100,21 +130,21 @@ def _fora_do_periodo(fila: list[Avaliacao], entrada: Entrada) -> None:  # RN-005
                       f"{ini} a {fim} (inclusive).")
 
 
-# ---------------------------------------------------------------- passo 3.4
+# ---------------------------------------------------------------- passo 3.5
 def _duplicatas(fila: list[Avaliacao]) -> None:  # RN-006 / AMB-008
     originais: dict[tuple, Avaliacao] = {}
     for a in fila:
         if not a.pendente:  # só compara quem passou de 3.1–3.3
             continue
-        chave = (a.despesa.data, a.categoria,
-                 normalizar_fornecedor(a.despesa.fornecedor), a.valor_solicitado)
+        chave = (a.despesa.data, a.categoria,                     # AMB-027: moeda entra
+                 normalizar_fornecedor(a.despesa.fornecedor), a.moeda, a.valor_solicitado)
         original = originais.get(chave)
         if original is None:
             originais[chave] = a
             continue
         a.duplicata_de = original.despesa.id
         a.recusar("DUPLICATA",
-                  f"Mesma data, categoria, fornecedor e valor ({brl(a.valor_solicitado)}) "
+                  f"Mesma data, categoria, fornecedor, moeda e valor ({brl(a.valor_solicitado)}) "
                   f"da despesa '{original.despesa.id}', que foi considerada a original.")
 
 
@@ -210,13 +240,15 @@ def _limite_diario(fila: list[Avaliacao], politica: Politica) -> None:  # RN-008
                                f"anteriores; nada a reembolsar de {brl(a.valor_solicitado)}.")
 
 
-def avaliar(entrada: Entrada, politica: Politica) -> list[Avaliacao]:
+def avaliar(entrada: Entrada, politica: Politica, cambio: Cambio | None = None) -> list[Avaliacao]:
     """Devolve uma Avaliacao por despesa, na ordem da entrada (RN-013)."""
-    avaliacoes = [_normalizar(d, politica) for d in entrada.despesas]
+    cambio = cambio or Cambio()
+    avaliacoes = [_normalizar(d, politica, cambio) for d in entrada.despesas]
     # passo 2: ordem de processamento = data, depois posição na entrada
     fila = sorted(avaliacoes, key=lambda a: (a.despesa.data, a.despesa.posicao))
 
     _valor_nao_positivo(fila)
+    _moeda_sem_cotacao(fila)
     _categoria_fora(fila, politica)
     _fora_do_periodo(fila, entrada)
     _duplicatas(fila)
