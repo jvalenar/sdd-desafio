@@ -14,6 +14,9 @@ ZERO = Decimal("0.00")
 
 APROVADO, PARCIAL, RECUSADO = "aprovado", "parcial", "recusado"
 
+NOMES = {"alimentacao": "alimentação", "transporte_urbano": "transporte urbano",
+         "hospedagem": "hospedagem", "representacao": "representação"}
+
 
 def brl(v: Decimal) -> str:
     return f"R$ {v:.2f}"
@@ -124,6 +127,16 @@ def _marcar_dias_em_viagem(fila: list[Avaliacao], politica: Politica) -> None:  
 
 
 # ---------------------------------------------------------------- passo 5
+def _nao_reembolsavel(fila: list[Avaliacao], politica: Politica) -> None:  # RN-018 / AMB-020
+    for a in fila:
+        if a.pendente and politica.limites_diarios[a.categoria] == ZERO:
+            a.recusar("NAO_REEMBOLSAVEL_NO_CENTRO_CUSTO",
+                      f"A tabela do centro de custo {politica.centro_custo_aplicado} "
+                      f"(política {politica.versao}) não reembolsa "
+                      f"{NOMES.get(a.categoria, a.categoria)}: limite R$ 0.00.")
+
+
+# ---------------------------------------------------------------- passo 6
 def _nota_fiscal(fila: list[Avaliacao], politica: Politica) -> None:  # RN-007
     limiar = politica.limiar_nota_fiscal
     for a in fila:
@@ -133,9 +146,7 @@ def _nota_fiscal(fila: list[Avaliacao], politica: Politica) -> None:  # RN-007
                       f"fiscal; nota é obrigatória e a despesa é recusada integralmente.")
 
 
-# ---------------------------------------------------------------- passo 6
-NOMES = {"alimentacao": "alimentação", "transporte_urbano": "transporte urbano",
-         "hospedagem": "hospedagem", "representacao": "representação"}
+# ---------------------------------------------------------------- passo 7
 
 
 def _limite_do_dia(categoria: str, em_viagem: bool, politica: Politica,
@@ -207,6 +218,7 @@ def avaliar(entrada: Entrada, politica: Politica) -> list[Avaliacao]:
     _fora_do_periodo(fila, entrada)
     _duplicatas(fila)
     _marcar_dias_em_viagem(fila, politica)
+    _nao_reembolsavel(fila, politica)
     _nota_fiscal(fila, politica)
     _limite_diario(fila, politica)
     return avaliacoes

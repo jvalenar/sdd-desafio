@@ -111,7 +111,7 @@
   - **Aceite:** `tests/test_rn016_centro_custo.py` passa; os testes antigos (padrão = números da v3) continuam passando, exceto os previstos no D-004.
   - **Commit:** —
 
-- [ ] **T-017** — Categoria com limite 0 no centro de custo é recusada antes da nota.
+- [x] **T-017** — Categoria com limite 0 no centro de custo é recusada antes da nota.
   - **Atende:** RN-018, AMB-020, AMB-021
   - **Aceite:** `tests/test_rn018_nao_reembolsavel.py` passa.
   - **Commit:** —
