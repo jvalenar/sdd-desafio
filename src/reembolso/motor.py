@@ -1,0 +1,209 @@
+"""Núcleo de regras — sem I/O. A ordem dos passos segue a spec, seção 8."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from .entrada import Despesa, Entrada
+from .normalizacao import (arredondar, diarias_da_descricao, normalizar_categoria,
+                           normalizar_fornecedor)
+from .politica import POLITICA_V3, Politica
+
+ZERO = Decimal("0.00")
+
+APROVADO, PARCIAL, RECUSADO = "aprovado", "parcial", "recusado"
+
+
+def brl(v: Decimal) -> str:
+    return f"R$ {v:.2f}"
+
+
+@dataclass
+class Avaliacao:
+    despesa: Despesa
+    categoria: str
+    valor_solicitado: Decimal
+    valor_reembolsavel: Decimal = ZERO
+    status: str | None = None          # None = ainda pendente no pipeline
+    motivo: str | None = None
+    justificativa: str | None = None
+    limite_diario: Decimal | None = None
+    em_viagem: bool = False
+    duplicata_de: str | None = None
+    observacoes: list[str] = field(default_factory=list)
+    diarias: int = 1                   # RN-015; só relevante para hospedagem
+
+    @property
+    def pendente(self) -> bool:
+        return self.status is None
+
+    def recusar(self, motivo: str, justificativa: str) -> None:
+        self.status, self.motivo, self.justificativa = RECUSADO, motivo, justificativa
+        self.valor_reembolsavel = ZERO
+
+    @property
+    def valor_glosado(self) -> Decimal:
+        if self.valor_solicitado <= ZERO:
+            return ZERO
+        return self.valor_solicitado - self.valor_reembolsavel
+
+
+# ---------------------------------------------------------------- passo 1
+def _normalizar(d: Despesa, politica: Politica) -> Avaliacao:
+    valor = arredondar(d.valor_informado)            # RN-001
+    categoria = normalizar_categoria(d.categoria_informada)  # RN-002
+    a = Avaliacao(despesa=d, categoria=categoria, valor_solicitado=valor)
+    if valor != d.valor_informado:
+        a.observacoes.append("VALOR_ARREDONDADO")
+    if categoria != d.categoria_informada:
+        a.observacoes.append("CATEGORIA_NORMALIZADA")
+    if categoria == politica.categoria_com_limite_por_diaria:  # RN-015
+        n = diarias_da_descricao(d.descricao)
+        if n is not None and n > 1:
+            a.diarias = n
+            a.observacoes.append("DIARIAS_LIDAS_DA_DESCRICAO")
+    return a
+
+
+# ---------------------------------------------------------------- passo 3.1
+def _valor_nao_positivo(fila: list[Avaliacao]) -> None:  # RN-003
+    for a in fila:
+        if a.pendente and a.valor_solicitado <= ZERO:
+            a.recusar("VALOR_NAO_POSITIVO",
+                      f"Valor {brl(a.valor_solicitado)} não é positivo; estornos e valores "
+                      f"zerados não são reembolsáveis e não abatem outras despesas.")
+
+
+# ---------------------------------------------------------------- passo 3.2
+def _categoria_fora(fila: list[Avaliacao], politica: Politica) -> None:  # RN-004
+    aceitas = ", ".join(sorted(politica.categorias))
+    for a in fila:
+        if a.pendente and a.categoria not in politica.categorias:
+            a.recusar("CATEGORIA_FORA_DA_POLITICA",
+                      f"Categoria '{a.despesa.categoria_informada}' não consta da política "
+                      f"{politica.versao} (aceitas: {aceitas}).")
+
+
+# ---------------------------------------------------------------- passo 3.3
+def _fora_do_periodo(fila: list[Avaliacao], entrada: Entrada) -> None:  # RN-005
+    ini, fim = entrada.periodo.inicio, entrada.periodo.fim
+    for a in fila:
+        if a.pendente and not (ini <= a.despesa.data <= fim):
+            a.recusar("FORA_DO_PERIODO",
+                      f"Data {a.despesa.data} fora do período de competência "
+                      f"{ini} a {fim} (inclusive).")
+
+
+# ---------------------------------------------------------------- passo 3.4
+def _duplicatas(fila: list[Avaliacao]) -> None:  # RN-006 / AMB-008
+    originais: dict[tuple, Avaliacao] = {}
+    for a in fila:
+        if not a.pendente:  # só compara quem passou de 3.1–3.3
+            continue
+        chave = (a.despesa.data, a.categoria,
+                 normalizar_fornecedor(a.despesa.fornecedor), a.valor_solicitado)
+        original = originais.get(chave)
+        if original is None:
+            originais[chave] = a
+            continue
+        a.duplicata_de = original.despesa.id
+        a.recusar("DUPLICATA",
+                  f"Mesma data, categoria, fornecedor e valor ({brl(a.valor_solicitado)}) "
+                  f"da despesa '{original.despesa.id}', que foi considerada a original.")
+
+
+# ---------------------------------------------------------------- passo 4
+def _marcar_dias_em_viagem(fila: list[Avaliacao], politica: Politica) -> None:  # RN-010
+    # Hospedagens que passaram de 3.1–3.4; nota fiscal não importa (AMB-007).
+    dias = {a.despesa.data for a in fila
+            if a.pendente and a.categoria == politica.categoria_que_caracteriza_viagem}
+    for a in fila:
+        a.em_viagem = a.despesa.data in dias
+
+
+# ---------------------------------------------------------------- passo 5
+def _nota_fiscal(fila: list[Avaliacao], politica: Politica) -> None:  # RN-007
+    limiar = politica.limiar_nota_fiscal
+    for a in fila:
+        if a.pendente and a.valor_solicitado > limiar and not a.despesa.tem_nota_fiscal:
+            a.recusar("NOTA_FISCAL_AUSENTE",
+                      f"Valor {brl(a.valor_solicitado)} acima de {brl(limiar)} sem nota "
+                      f"fiscal; nota é obrigatória e a despesa é recusada integralmente.")
+
+
+# ---------------------------------------------------------------- passo 6
+NOMES = {"alimentacao": "alimentação", "transporte_urbano": "transporte urbano",
+         "hospedagem": "hospedagem"}
+
+
+def _limite_do_dia(categoria: str, em_viagem: bool, politica: Politica,
+                   diarias: int = 1) -> Decimal:
+    base = politica.limites_diarios[categoria]
+    if categoria == politica.categoria_com_limite_por_diaria:  # RN-015
+        return base * diarias
+    if em_viagem and categoria in politica.categorias_ampliadas_em_viagem:  # RN-010
+        return arredondar(base * politica.fator_viagem)
+    return base
+
+
+def _nota_viagem(a: Avaliacao, politica: Politica) -> str:
+    if not a.em_viagem:
+        return ""
+    if a.categoria in politica.categorias_ampliadas_em_viagem:
+        pct = (politica.fator_viagem - 1) * 100
+        return f" (dia em viagem: limite ampliado em {pct:.0f}%)"
+    return " (dia em viagem; hospedagem não tem limite ampliado)"
+
+
+def _limite_diario(fila: list[Avaliacao], politica: Politica) -> None:  # RN-008, RN-009
+    saldos: dict[tuple, Decimal] = {}
+    # RN-015: diárias da data = maior quantidade entre as hospedagens que chegaram aqui
+    diarias: dict[tuple, int] = {}
+    for a in fila:
+        if a.pendente:
+            chave = (a.despesa.data, a.categoria)
+            diarias[chave] = max(diarias.get(chave, 1), a.diarias)
+    for a in fila:  # fila já está na ordem de processamento (AMB-003)
+        if not a.pendente:
+            continue  # recusadas antes não consomem saldo (AMB-014)
+        chave = (a.despesa.data, a.categoria)
+        n = diarias[chave] if a.categoria == politica.categoria_com_limite_por_diaria else 1
+        limite = _limite_do_dia(a.categoria, a.em_viagem, politica, n)
+        por_diaria = (f" ({n} diárias × {brl(politica.limites_diarios[a.categoria])})"
+                      if n > 1 else "")
+        saldo = saldos.setdefault(chave, limite)
+        pago = min(a.valor_solicitado, saldo)
+        saldos[chave] = saldo - pago
+        a.limite_diario = limite
+        a.valor_reembolsavel = pago
+        contexto = (f"Limite diário de {NOMES[a.categoria]} {brl(limite)}{por_diaria} em {a.despesa.data}"
+                    f"{_nota_viagem(a, politica)}; "
+                    f"saldo disponível {brl(saldo)}")
+        if pago == a.valor_solicitado:
+            a.status, a.motivo = APROVADO, "DENTRO_DO_LIMITE"
+            a.justificativa = f"{contexto}; reembolsado integralmente {brl(pago)}."
+        elif pago > ZERO:
+            a.status, a.motivo = PARCIAL, "LIMITE_DIARIO_PARCIAL"
+            a.justificativa = (f"{contexto}; reembolsado {brl(pago)} de "
+                               f"{brl(a.valor_solicitado)}.")
+        else:
+            a.status, a.motivo = RECUSADO, "LIMITE_DIARIO_ESGOTADO"
+            a.justificativa = (f"{contexto}; limite do dia já consumido por despesas "
+                               f"anteriores; nada a reembolsar de {brl(a.valor_solicitado)}.")
+
+
+def avaliar(entrada: Entrada, politica: Politica = POLITICA_V3) -> list[Avaliacao]:
+    """Devolve uma Avaliacao por despesa, na ordem da entrada (RN-013)."""
+    avaliacoes = [_normalizar(d, politica) for d in entrada.despesas]
+    # passo 2: ordem de processamento = data, depois posição na entrada
+    fila = sorted(avaliacoes, key=lambda a: (a.despesa.data, a.despesa.posicao))
+
+    _valor_nao_positivo(fila)
+    _categoria_fora(fila, politica)
+    _fora_do_periodo(fila, entrada)
+    _duplicatas(fila)
+    _marcar_dias_em_viagem(fila, politica)
+    _nota_fiscal(fila, politica)
+    _limite_diario(fila, politica)
+    return avaliacoes
