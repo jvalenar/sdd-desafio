@@ -136,7 +136,7 @@
   - **Aceite:** `tests/test_rn012_justificativa.py` atualizado passa.
   - **Commit:** —
 
-- [ ] **T-022** — CLI com `--politica` e `--cambio` opcionais, padrão em `exemplos/envelope/`, código 2 para arquivo com problema.
+- [x] **T-022** — CLI com `--politica` e `--cambio` opcionais, padrão em `exemplos/envelope/`, código 2 para arquivo com problema.
   - **Atende:** spec 4.5, AMB-029, AMB-030, interface fixa
   - **Aceite:** `tests/test_cli.py` passa, inclusive o comando antigo sem os parâmetros novos.
   - **Commit:** —
