@@ -24,6 +24,7 @@ class Despesa:
     fornecedor: str
     valor_informado: Decimal
     tem_nota_fiscal: bool
+    moeda: str = "BRL"                 # RN-017: ausente = BRL
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,13 @@ def carregar_dict(bruto: Any) -> Entrada:
         descricao = d.get("descricao")
         if descricao is not None and not isinstance(descricao, str):
             raise EntradaInvalida(f"{onde}: campo 'descricao' deve ser do tipo str")
-        despesas.append(Despesa(i, id_, data_, categoria, descricao, fornecedor, valor, nf))
+        moeda = d.get("moeda")                                   # RN-017 / AMB-028
+        if moeda is None:
+            moeda = "BRL"
+        elif not isinstance(moeda, str) or not moeda.strip():
+            raise EntradaInvalida(f"{onde}: campo 'moeda' deve ser texto não vazio (ISO 4217)")
+        despesas.append(Despesa(i, id_, data_, categoria, descricao, fornecedor, valor, nf,
+                                moeda.strip().upper()))
 
     return Entrada(colaborador=colaborador, periodo=Periodo(inicio, fim, per), despesas=despesas)
 

@@ -121,7 +121,7 @@
   - **Aceite:** testes novos de AMB-032 em `tests/test_rn010_viagem.py` passam.
   - **Commit:** —
 
-- [ ] **T-019** — Campo `moeda` na entrada e arquivo de câmbio com busca da cotação.
+- [x] **T-019** — Campo `moeda` na entrada e arquivo de câmbio com busca da cotação.
   - **Atende:** RN-017 (leitura e busca), RN-014, AMB-024, AMB-025, AMB-028, spec 4.1, 4.5
   - **Aceite:** `tests/test_rn017_cambio.py` passa.
   - **Commit:** —
