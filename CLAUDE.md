@@ -40,11 +40,14 @@ em nenhuma task, me avise antes de sair fazendo.
 
 ## Código
 
-- Pacote em `src/reembolso/`. As regras ficam em `motor.py`, `politica.py` e
-  `normalizacao.py`, que não fazem I/O. Leitura e escrita ficam em `entrada.py`,
-  `saida.py` e `cli.py`.
+- Pacote em `src/reembolso/`. As regras ficam em `motor.py` e `normalizacao.py`,
+  que não fazem I/O. `politica.py` e `cambio.py` leem os arquivos do financeiro e
+  entregam objetos prontos ao motor. Leitura e escrita da entrada e da saída ficam
+  em `entrada.py`, `saida.py` e `cli.py`.
 - Dinheiro é sempre `decimal.Decimal`. Vira float só na hora de gravar, em `saida.py`.
-- Número da política (limite, fator de viagem, valor da nota) só existe em `politica.py`.
+- Número da política (limite, percentual de viagem, valor da nota) só existe no
+  arquivo `exemplos/envelope/politica-v4.json`, nunca no código (desde a v4, D-004).
+  Câmbio só no `exemplos/envelope/cambio.json`.
 - Comentário no código cita o ID da regra (`# RN-009`) em vez de explicar a regra de novo.
 
 ## O que não fazer

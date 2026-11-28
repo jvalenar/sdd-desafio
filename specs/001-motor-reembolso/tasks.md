@@ -146,7 +146,7 @@
   - **Aceite:** `tests/test_e2e_exemplo.py` e `tests/test_e2e_envelope.py` passam.
   - **Commit:** —
 
-- [ ] **T-024** — README e CLAUDE.md atualizados para a v4.
+- [x] **T-024** — README e CLAUDE.md atualizados para a v4.
   - **Atende:** spec 9 (último critério)
   - **Aceite:** seguir o README do zero roda os três arquivos de exemplo e os testes.
   - **Commit:** —
