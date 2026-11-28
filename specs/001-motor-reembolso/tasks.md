@@ -102,9 +102,54 @@
   - **Aceite:** `tests/test_rn015_diarias_hospedagem.py` passa; `test_e2e_exemplo.py` atualizado para a tabela 7.2 v1.2 (d-010 = 480,00; reembolsável 815,43) passa.
   - **Commit:** `e1868b5` (código), `4eef262` (teste)
 
-## Fase 5 — Envelope (criar no Dia 2)
+## Fase 5 — Envelope: política v4 (D-004)
 
-> Numeração continua em T-016. Ordem: spec → DECISIONS → tasks → código.
+> Criadas em 28/11, depois da spec 2.0 e do D-004. Ordem: spec → DECISIONS → tasks → código.
+
+- [ ] **T-016** — Política lida do arquivo e resolvida pelo centro de custo; sai a política fixa no código.
+  - **Atende:** RN-016, RN-002, RN-004, RN-008, spec 4.5, AMB-017, AMB-018, AMB-019, AMB-030, AMB-031, AMB-033
+  - **Aceite:** `tests/test_rn016_centro_custo.py` passa; os testes antigos (padrão = números da v3) continuam passando, exceto os previstos no D-004.
+  - **Commit:** —
+
+- [ ] **T-017** — Categoria com limite 0 no centro de custo é recusada antes da nota.
+  - **Atende:** RN-018, AMB-020, AMB-021
+  - **Aceite:** `tests/test_rn018_nao_reembolsavel.py` passa.
+  - **Commit:** —
+
+- [ ] **T-018** — Viagem cobre as noites da hospedagem; percentual vem do arquivo.
+  - **Atende:** RN-010, AMB-022, AMB-032
+  - **Aceite:** testes novos de AMB-032 em `tests/test_rn010_viagem.py` passam.
+  - **Commit:** —
+
+- [ ] **T-019** — Campo `moeda` na entrada e arquivo de câmbio com busca da cotação.
+  - **Atende:** RN-017 (leitura e busca), RN-014, AMB-024, AMB-025, AMB-028, spec 4.1, 4.5
+  - **Aceite:** `tests/test_rn017_cambio.py` passa.
+  - **Commit:** —
+
+- [ ] **T-020** — Conversão para reais antes das regras; moeda sem cotação; nota e duplicata em reais.
+  - **Atende:** RN-017, RN-001, RN-006, RN-007, AMB-023, AMB-025, AMB-026, AMB-027
+  - **Aceite:** `tests/test_rn017_conversao.py` passa.
+  - **Commit:** —
+
+- [ ] **T-021** — Saída com `centro_custo_aplicado`, `moeda`, `taxa_cambio`, `data_cotacao` e justificativa com a conversão.
+  - **Atende:** spec 4.2, 4.3, RN-012, RN-017
+  - **Aceite:** `tests/test_rn012_justificativa.py` atualizado passa.
+  - **Commit:** —
+
+- [ ] **T-022** — CLI com `--politica` e `--cambio` opcionais, padrão em `exemplos/envelope/`, código 2 para arquivo com problema.
+  - **Atende:** spec 4.5, AMB-029, AMB-030, interface fixa
+  - **Aceite:** `tests/test_cli.py` passa, inclusive o comando antigo sem os parâmetros novos.
+  - **Commit:** —
+
+- [ ] **T-023** — Ponta a ponta: 7.2 refeita e 7.3 e 7.4 com os arquivos do envelope.
+  - **Atende:** spec 7.2, 7.3, 7.4, spec 9
+  - **Aceite:** `tests/test_e2e_exemplo.py` e `tests/test_e2e_envelope.py` passam.
+  - **Commit:** —
+
+- [ ] **T-024** — README e CLAUDE.md atualizados para a v4.
+  - **Atende:** spec 9 (último critério)
+  - **Aceite:** seguir o README do zero roda os três arquivos de exemplo e os testes.
+  - **Commit:** —
 
 ---
 
@@ -127,4 +172,12 @@
 | RN-013 | T-004, T-012 | `test_rn013_*` |
 | RN-014 | T-002, T-012 | `test_rn014_*` |
 | AMB-015 | — (escopo negativo) | `test_amb015_fim_de_semana_nao_afeta` (em `test_rn009`) |
-| Spec 7.2 | T-013 | `test_e2e_*` |
+| Spec 7.2 | T-013, T-023 | `test_e2e_exemplo.py` |
+| RN-016 / AMB-017/018/019/030/031/033 | T-016 | `test_rn016_*` |
+| RN-018 / AMB-020/021 | T-017 | `test_rn018_*` |
+| RN-010 / AMB-022/032 | T-018 | `test_rn010_*` |
+| RN-017 / AMB-024/025/028 | T-019 | `test_rn017_cambio.py` |
+| RN-017 / AMB-023/026/027 | T-020 | `test_rn017_conversao.py` |
+| Spec 4.2 (v4) | T-021 | `test_rn012_*` |
+| Spec 4.5 / AMB-029/030 | T-022 | `test_cli.py` |
+| Spec 7.3, 7.4 | T-023 | `test_e2e_envelope.py` |
