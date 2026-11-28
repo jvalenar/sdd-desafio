@@ -5,6 +5,64 @@ recente para a mais antiga.
 
 ---
 
+## D-004: política v4 — limites por centro de custo e moeda estrangeira (28/11/2026)
+
+O que motivou: o envelope do Dia 2 (`exemplos/envelope/COMUNICADO-v4.md`),
+aberto em 28/11 às 17:56. O RH trocou a política única por uma tabela por centro
+de custo, num arquivo do financeiro, e passou a aceitar despesas em moeda
+estrangeira com câmbio da data. O item C (aprovação manual) é opcional.
+
+O que mudou na spec (1.2 para 2.0):
+
+- Novas regras: RN-016 (tabela por centro de custo), RN-017 (moeda e conversão),
+  RN-018 (categoria com limite 0 no centro de custo).
+- Regras alteradas: RN-001 (arredonda o valor convertido), RN-002 e RN-004
+  (categorias aceitas vêm da tabela do colaborador), RN-006 (moeda entra na
+  duplicata), RN-007 (limiar do arquivo, comparado em reais), RN-008 (limites do
+  arquivo), RN-010 (percentual do arquivo; a viagem cobre as noites da
+  hospedagem), RN-015 (limite por diária do arquivo).
+- Seções: 3 (moeda sai do fora de escopo; aprovação manual entra), 4.1 (campo
+  `moeda`), 4.2 (`centro_custo_aplicado`, `moeda`, `taxa_cambio`,
+  `data_cotacao`, observações `COTACAO_DE_DATA_ANTERIOR` e `LIMITE_DO_PADRAO`),
+  4.3 (motivos `MOEDA_SEM_COTACAO` e `NAO_REEMBOLSAVEL_NO_CENTRO_CUSTO`), nova
+  4.5 (arquivos de política e câmbio), 7.1 (22 casos novos), 7.2 refeita,
+  novas 7.3 e 7.4, 8 (passos novos 0, 3.2 e 5), 9 e 10.
+- Ambiguidades novas: AMB-017 a AMB-034.
+
+Decisões que mais pesam no resultado:
+
+- AMB-017: centro de custo sem a categoria usa o padrão (não proíbe).
+- AMB-019: representação só existe para quem tem na tabela.
+- AMB-020/021: limite 0 tem motivo próprio, vem antes da nota e o hotel ainda marca viagem.
+- AMB-023: nota fiscal comparada em reais.
+- AMB-024/025: sem cotação no dia, usa a anterior; moeda sem cotação recusa só o item.
+- AMB-032: revi a AMB-007. A viagem passa a cobrir as noites da hospedagem.
+  Eu tinha deixado isso em aberto na seção 10 da v1.2; o e-008 (R$ 95,00 em
+  Londres, no dia seguinte ao check-in) tornou a incoerência concreta.
+- AMB-034: item C fora de escopo.
+
+Por quê: o comunicado é de vigência imediata e retroativa à competência atual
+(AMB-031). A v3 deixa de existir no comportamento.
+
+O que deve quebrar (previsto antes de mexer no código):
+
+- `test_e2e_exemplo.py` inteiro: a colaboradora do exemplo é do
+  `CC-ENG-PLATAFORMA`; d-001, d-002, d-010, d-013, d-014 e o resumo mudam
+  (reembolsável de 815,43 para 351,43). Quebra esperada; a 7.2 foi refeita.
+- `test_rn002_categoria.py`: importa a política v3 fixa no código, que deixa de existir.
+- `test_rn012_justificativa.py`: a saída ganha `centro_custo_aplicado` e
+  `politica` passa a ser `"v4"`.
+- Os demais testes unitários usam um colaborador de centro de custo fora da
+  tabela, ou seja, o padrão da v4, que tem os mesmos números da v3. Não devem
+  quebrar. Se quebrarem, é sinal de que a mudança vazou para onde não devia.
+
+Tasks afetadas: T-003 (política como dados), T-010 (viagem), T-011 (saída),
+T-012 (CLI), T-013 (ponta a ponta). Novas tasks: T-016 a T-024.
+
+Custo: preenchido ao fim da implementação, no próprio tasks.md e no RELATORIO.md.
+
+---
+
 ## D-003: reescrita do texto da spec (21/11/2026)
 
 O que motivou: relendo a spec, achei o texto muito formal e carregado
