@@ -116,7 +116,7 @@
   - **Aceite:** `tests/test_rn018_nao_reembolsavel.py` passa.
   - **Commit:** —
 
-- [ ] **T-018** — Viagem cobre as noites da hospedagem; percentual vem do arquivo.
+- [x] **T-018** — Viagem cobre as noites da hospedagem; percentual vem do arquivo.
   - **Atende:** RN-010, AMB-022, AMB-032
   - **Aceite:** testes novos de AMB-032 em `tests/test_rn010_viagem.py` passam.
   - **Commit:** —

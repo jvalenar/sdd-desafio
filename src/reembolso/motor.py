@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import timedelta
 from decimal import Decimal
 
 from .entrada import Despesa, Entrada
@@ -119,9 +120,11 @@ def _duplicatas(fila: list[Avaliacao]) -> None:  # RN-006 / AMB-008
 
 # ---------------------------------------------------------------- passo 4
 def _marcar_dias_em_viagem(fila: list[Avaliacao], politica: Politica) -> None:  # RN-010
-    # Hospedagens que passaram de 3.1–3.4; nota fiscal não importa (AMB-007).
-    dias = {a.despesa.data for a in fila
-            if a.pendente and a.categoria == politica.categoria_que_caracteriza_viagem}
+    # Hospedagens que passaram do passo 3; nota fiscal e limite 0 não importam
+    # (AMB-007, AMB-021). Cada uma cobre a sua data e as noites seguintes (AMB-032).
+    dias = {a.despesa.data + timedelta(days=k) for a in fila
+            if a.pendente and a.categoria == politica.categoria_que_caracteriza_viagem
+            for k in range(a.diarias)}
     for a in fila:
         a.em_viagem = a.despesa.data in dias
 
