@@ -8,7 +8,7 @@ from decimal import Decimal
 from .entrada import Despesa, Entrada
 from .normalizacao import (arredondar, diarias_da_descricao, normalizar_categoria,
                            normalizar_fornecedor)
-from .politica import POLITICA_V3, Politica
+from .politica import Politica
 
 ZERO = Decimal("0.00")
 
@@ -58,7 +58,7 @@ def _normalizar(d: Despesa, politica: Politica) -> Avaliacao:
         a.observacoes.append("VALOR_ARREDONDADO")
     if categoria != d.categoria_informada:
         a.observacoes.append("CATEGORIA_NORMALIZADA")
-    if categoria == politica.categoria_com_limite_por_diaria:  # RN-015
+    if categoria in politica.categorias_por_diaria:  # RN-015
         n = diarias_da_descricao(d.descricao)
         if n is not None and n > 1:
             a.diarias = n
@@ -82,7 +82,8 @@ def _categoria_fora(fila: list[Avaliacao], politica: Politica) -> None:  # RN-00
         if a.pendente and a.categoria not in politica.categorias:
             a.recusar("CATEGORIA_FORA_DA_POLITICA",
                       f"Categoria '{a.despesa.categoria_informada}' não consta da política "
-                      f"{politica.versao} (aceitas: {aceitas}).")
+                      f"{politica.versao} para o centro de custo "
+                      f"{politica.centro_custo_aplicado} (aceitas: {aceitas}).")
 
 
 # ---------------------------------------------------------------- passo 3.3
@@ -134,13 +135,13 @@ def _nota_fiscal(fila: list[Avaliacao], politica: Politica) -> None:  # RN-007
 
 # ---------------------------------------------------------------- passo 6
 NOMES = {"alimentacao": "alimentação", "transporte_urbano": "transporte urbano",
-         "hospedagem": "hospedagem"}
+         "hospedagem": "hospedagem", "representacao": "representação"}
 
 
 def _limite_do_dia(categoria: str, em_viagem: bool, politica: Politica,
                    diarias: int = 1) -> Decimal:
     base = politica.limites_diarios[categoria]
-    if categoria == politica.categoria_com_limite_por_diaria:  # RN-015
+    if categoria in politica.categorias_por_diaria:  # RN-015
         return base * diarias
     if em_viagem and categoria in politica.categorias_ampliadas_em_viagem:  # RN-010
         return arredondar(base * politica.fator_viagem)
@@ -168,7 +169,7 @@ def _limite_diario(fila: list[Avaliacao], politica: Politica) -> None:  # RN-008
         if not a.pendente:
             continue  # recusadas antes não consomem saldo (AMB-014)
         chave = (a.despesa.data, a.categoria)
-        n = diarias[chave] if a.categoria == politica.categoria_com_limite_por_diaria else 1
+        n = diarias[chave] if a.categoria in politica.categorias_por_diaria else 1
         limite = _limite_do_dia(a.categoria, a.em_viagem, politica, n)
         por_diaria = (f" ({n} diárias × {brl(politica.limites_diarios[a.categoria])})"
                       if n > 1 else "")
@@ -176,8 +177,10 @@ def _limite_diario(fila: list[Avaliacao], politica: Politica) -> None:  # RN-008
         pago = min(a.valor_solicitado, saldo)
         saldos[chave] = saldo - pago
         a.limite_diario = limite
+        if a.categoria in politica.categorias_do_padrao:  # RN-016 / AMB-017
+            a.observacoes.append("LIMITE_DO_PADRAO")
         a.valor_reembolsavel = pago
-        contexto = (f"Limite diário de {NOMES[a.categoria]} {brl(limite)}{por_diaria} em {a.despesa.data}"
+        contexto = (f"Limite diário de {NOMES.get(a.categoria, a.categoria)} {brl(limite)}{por_diaria} em {a.despesa.data}"
                     f"{_nota_viagem(a, politica)}; "
                     f"saldo disponível {brl(saldo)}")
         if pago == a.valor_solicitado:
@@ -193,7 +196,7 @@ def _limite_diario(fila: list[Avaliacao], politica: Politica) -> None:  # RN-008
                                f"anteriores; nada a reembolsar de {brl(a.valor_solicitado)}.")
 
 
-def avaliar(entrada: Entrada, politica: Politica = POLITICA_V3) -> list[Avaliacao]:
+def avaliar(entrada: Entrada, politica: Politica) -> list[Avaliacao]:
     """Devolve uma Avaliacao por despesa, na ordem da entrada (RN-013)."""
     avaliacoes = [_normalizar(d, politica) for d in entrada.despesas]
     # passo 2: ordem de processamento = data, depois posição na entrada

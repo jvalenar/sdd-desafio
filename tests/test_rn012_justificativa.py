@@ -38,4 +38,4 @@ def test_rn012_justificativa_parcial_cita_limite_saldo_e_valores():
 def test_rn012_saida_tem_campos_de_topo():
     s = _mistura()
     assert list(s) == ["politica", "colaborador", "periodo", "itens", "resumo"]
-    assert s["politica"] == "v3"
+    assert s["politica"] == "v4"  # D-004: versão vem do arquivo

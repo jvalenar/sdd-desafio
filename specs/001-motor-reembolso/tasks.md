@@ -106,7 +106,7 @@
 
 > Criadas em 28/11, depois da spec 2.0 e do D-004. Ordem: spec → DECISIONS → tasks → código.
 
-- [ ] **T-016** — Política lida do arquivo e resolvida pelo centro de custo; sai a política fixa no código.
+- [x] **T-016** — Política lida do arquivo e resolvida pelo centro de custo; sai a política fixa no código.
   - **Atende:** RN-016, RN-002, RN-004, RN-008, spec 4.5, AMB-017, AMB-018, AMB-019, AMB-030, AMB-031, AMB-033
   - **Aceite:** `tests/test_rn016_centro_custo.py` passa; os testes antigos (padrão = números da v3) continuam passando, exceto os previstos no D-004.
   - **Commit:** —

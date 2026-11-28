@@ -1,7 +1,8 @@
 import pytest
 
 from reembolso.normalizacao import normalizar_categoria
-from reembolso.politica import POLITICA_V3
+from conftest import tabela_v4
+from reembolso.politica import resolver
 
 
 @pytest.mark.parametrize("texto", ["alimentacao", "ALIMENTACAO", " Alimentação ", "AlImEnTaÇãO"])
@@ -15,7 +16,8 @@ def test_rn002_espaco_e_hifen_equivalem_a_underscore(texto):
 
 
 def test_rn002_categorias_reconhecidas_sao_exatamente_as_tres():
-    assert POLITICA_V3.categorias == {"alimentacao", "transporte_urbano", "hospedagem"}
+    # v4: o padrão aceita as mesmas três categorias da v3 (RN-016)
+    assert resolver(tabela_v4(), None).categorias == {"alimentacao", "transporte_urbano", "hospedagem"}
 
 
 def test_rn002_coworking_continua_coworking():

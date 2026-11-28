@@ -9,18 +9,25 @@ from pathlib import Path
 from . import saida
 from .entrada import EntradaInvalida, carregar_arquivo
 from .motor import avaliar
+from .politica import carregar_tabela_arquivo, resolver
+
+RAIZ_PROJETO = Path(__file__).resolve().parents[2]
+POLITICA_PADRAO = RAIZ_PROJETO / "exemplos" / "envelope" / "politica-v4.json"  # AMB-029
 
 SAIDA_OK = 0
 SAIDA_ENTRADA_INVALIDA = 2  # RN-014
 
 
-def calcular(caminho_entrada: str, caminho_saida: str) -> int:
+def calcular(caminho_entrada: str, caminho_saida: str,
+             caminho_politica: str | Path = POLITICA_PADRAO) -> int:
     try:
         entrada = carregar_arquivo(caminho_entrada)
+        tabela = carregar_tabela_arquivo(caminho_politica)
     except EntradaInvalida as e:
         print(f"erro: entrada inválida: {e}", file=sys.stderr)
         return SAIDA_ENTRADA_INVALIDA
-    resultado = saida.montar(entrada, avaliar(entrada))
+    politica = resolver(tabela, entrada.colaborador.get("centro_custo"))  # RN-016
+    resultado = saida.montar(entrada, avaliar(entrada, politica), politica)
     Path(caminho_saida).write_text(saida.serializar(resultado), encoding="utf-8")
     r = resultado["resumo"]
     print(f"{r['quantidade_itens']} despesas · reembolsável R$ {r['total_reembolsavel']:.2f} "
@@ -34,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(fluxo, "reconfigure"):
             fluxo.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="reembolso",
-                                     description="Motor de cálculo de reembolso (política v3)")
+                                     description="Motor de cálculo de reembolso (política lida de arquivo)")
     sub = parser.add_subparsers(dest="comando", required=True)
     calc = sub.add_parser("calcular", help="avalia as despesas de um JSON de entrada")
     calc.add_argument("--input", required=True, help="arquivo JSON de despesas")

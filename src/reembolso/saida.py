@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from .entrada import Entrada
 from .motor import APROVADO, PARCIAL, RECUSADO, ZERO, Avaliacao
-from .politica import POLITICA_V3, Politica
+from .politica import Politica
 
 
 def _num(v: Decimal) -> float | int:
@@ -50,7 +50,7 @@ def _resumo(avaliacoes: list[Avaliacao]) -> dict:  # RN-011
     }
 
 
-def montar(entrada: Entrada, avaliacoes: list[Avaliacao], politica: Politica = POLITICA_V3) -> dict:
+def montar(entrada: Entrada, avaliacoes: list[Avaliacao], politica: Politica) -> dict:
     return {
         "politica": politica.versao,
         "colaborador": entrada.colaborador,
