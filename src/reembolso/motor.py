@@ -240,6 +240,18 @@ def _limite_diario(fila: list[Avaliacao], politica: Politica) -> None:  # RN-008
                                f"anteriores; nada a reembolsar de {brl(a.valor_solicitado)}.")
 
 
+def _texto_valor(v: Decimal) -> str:
+    return str(v) if v.as_tuple().exponent < -2 else f"{v:.2f}"
+
+
+def _prefixar_conversao(avaliacoes: list[Avaliacao]) -> None:  # RN-017 / RN-012
+    for a in avaliacoes:
+        if a.taxa_cambio is not None:
+            a.justificativa = (f"Convertido {_texto_valor(a.despesa.valor_informado)} {a.moeda} × "
+                               f"{a.taxa_cambio} (cotação de {a.data_cotacao}) = "
+                               f"{brl(a.valor_solicitado)}. {a.justificativa}")
+
+
 def avaliar(entrada: Entrada, politica: Politica, cambio: Cambio | None = None) -> list[Avaliacao]:
     """Devolve uma Avaliacao por despesa, na ordem da entrada (RN-013)."""
     cambio = cambio or Cambio()
@@ -256,4 +268,5 @@ def avaliar(entrada: Entrada, politica: Politica, cambio: Cambio | None = None) 
     _nao_reembolsavel(fila, politica)
     _nota_fiscal(fila, politica)
     _limite_diario(fila, politica)
+    _prefixar_conversao(avaliacoes)
     return avaliacoes

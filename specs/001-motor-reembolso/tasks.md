@@ -131,7 +131,7 @@
   - **Aceite:** `tests/test_rn017_conversao.py` passa.
   - **Commit:** —
 
-- [ ] **T-021** — Saída com `centro_custo_aplicado`, `moeda`, `taxa_cambio`, `data_cotacao` e justificativa com a conversão.
+- [x] **T-021** — Saída com `centro_custo_aplicado`, `moeda`, `taxa_cambio`, `data_cotacao` e justificativa com a conversão.
   - **Atende:** spec 4.2, 4.3, RN-012, RN-017
   - **Aceite:** `tests/test_rn012_justificativa.py` atualizado passa.
   - **Commit:** —

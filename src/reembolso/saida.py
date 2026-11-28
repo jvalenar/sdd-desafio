@@ -21,6 +21,9 @@ def _item(a: Avaliacao) -> dict:
         "id": d.id,
         "data": d.data.isoformat(),
         "categoria": a.categoria,
+        "moeda": a.moeda,                                                        # RN-017
+        "taxa_cambio": None if a.taxa_cambio is None else _num(a.taxa_cambio),
+        "data_cotacao": None if a.data_cotacao is None else a.data_cotacao.isoformat(),
         "valor_informado": _num(d.valor_informado),
         "valor_solicitado": _num(a.valor_solicitado),
         "valor_reembolsavel": _num(a.valor_reembolsavel),
@@ -53,6 +56,7 @@ def _resumo(avaliacoes: list[Avaliacao]) -> dict:  # RN-011
 def montar(entrada: Entrada, avaliacoes: list[Avaliacao], politica: Politica) -> dict:
     return {
         "politica": politica.versao,
+        "centro_custo_aplicado": politica.centro_custo_aplicado,                 # RN-016
         "colaborador": entrada.colaborador,
         "periodo": entrada.periodo.bruto,
         "itens": [_item(a) for a in avaliacoes],
