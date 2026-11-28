@@ -1,6 +1,6 @@
 # Plano técnico: Motor de Cálculo de Reembolso
 
-Versão 1.1, baseada na spec 1.2.
+Versão 2.0, baseada na spec 2.0 (política v4, D-004).
 
 Aqui fica o como. Nenhuma regra de negócio nasce neste arquivo: tudo que é regra
 aponta para um RN ou AMB da spec.
@@ -23,22 +23,28 @@ aponta para um RN ou AMB da spec.
 arquivo JSON
    |
 entrada.py    lê e valida (RN-014) -> Entrada (colaborador, periodo, despesas)
+politica.py   lê e valida o arquivo de política (4.5) e resolve a tabela do
+   |            colaborador pelo centro de custo (RN-016) -> Politica
+cambio.py     lê e valida o arquivo de câmbio (4.5) e busca a cotação (RN-017)
    |
 motor.py      regras, sem nenhum I/O, recebendo a Politica como parâmetro
-   |            1. normalizacao.py (RN-001, RN-002, RN-015)
+   |            1. conversão (RN-017) + normalizacao.py (RN-001, RN-002, RN-015)
    |            2. ordena por data e posição
-   |            3. RN-003, RN-004, RN-005, RN-006
-   |            4. dias de viagem (RN-010)
-   |            5. nota fiscal (RN-007)
-   |            6. limite do dia (RN-008, RN-009, RN-010, RN-015)
+   |            3. RN-003, RN-017 (sem cotação), RN-004, RN-005, RN-006
+   |            4. dias de viagem, cobrindo as noites (RN-010)
+   |            5. limite 0 no centro de custo (RN-018)
+   |            6. nota fiscal (RN-007)
+   |            7. limite do dia (RN-008, RN-009, RN-010, RN-015)
    |
 saida.py      monta o JSON de saída e o resumo (RN-011, RN-013)
    |
 cli.py        argumentos, leitura/escrita de arquivo, código de saída
 ```
 
-`motor.py`, `normalizacao.py` e `politica.py` não leem nem escrevem nada: recebem
-objetos e devolvem objetos. Arquivo, JSON e código de saída ficam em `entrada.py`,
+`motor.py` e `normalizacao.py` não leem nem escrevem nada: recebem objetos e
+devolvem objetos. `politica.py` e `cambio.py` têm duas partes: a leitura do
+arquivo (que levanta `EntradaInvalida`, como a entrada) e as funções puras de
+resolução e busca, que o motor usa. Arquivo, JSON e código de saída ficam em `entrada.py`,
 `saida.py` e `cli.py`. Assim, quando uma regra mudar, mexo na política ou num
 passo do motor e não preciso tocar no I/O. Foi o que aconteceu na D-002.
 
@@ -46,15 +52,19 @@ passo do motor e não preciso tocar no I/O. Foi o que aconteceu na D-002.
 
 ```text
 Despesa    posicao, id, data, categoria_informada, descricao, fornecedor,
-           valor_informado (Decimal), tem_nota_fiscal
+           valor_informado (Decimal), tem_nota_fiscal, moeda (texto, "BRL" se ausente)
 Periodo    inicio, fim, bruto (o objeto original, repetido na saída)
 Entrada    colaborador, periodo, despesas
 Avaliacao  despesa, categoria, valor_solicitado, valor_reembolsavel, status,
            motivo, justificativa, limite_diario, em_viagem, duplicata_de,
-           observacoes, diarias
-Politica   versao, limites_diarios, fator_viagem, categorias_ampliadas_em_viagem,
-           categoria_que_caracteriza_viagem, categoria_com_limite_por_diaria,
-           limiar_nota_fiscal
+           observacoes, diarias, moeda, taxa_cambio, data_cotacao
+Politica   versao, centro_custo_aplicado, limites_diarios, categorias_por_diaria,
+           categorias_do_padrao, fator_viagem, categorias_ampliadas_em_viagem,
+           categoria_que_caracteriza_viagem, limiar_nota_fiscal
+           (já resolvida para um colaborador; o motor não sabe de centro de custo)
+TabelaPolitica  o arquivo inteiro validado: versao, padrao, centros_custo,
+           limiar_nota_fiscal, acrescimo_percentual
+Cambio     taxas por moeda: lista ordenada de (data, taxa)
 ```
 
 A `justificativa` é escrita no momento em que a decisão é tomada. Ela nunca é
@@ -62,9 +72,16 @@ montada depois a partir do status.
 
 ## 4. Onde fica a política
 
-Num objeto só, `POLITICA_V3`, em `politica.py`. O motor recebe a política como
-parâmetro e nenhum número dela aparece em outro arquivo. Mudar um limite é mudar
-uma linha; uma v4 seria outro objeto.
+Desde a v4, num arquivo JSON do financeiro (spec 4.5), lido a cada execução. O
+código não tem nenhum limite, percentual ou valor de nota. O que continua no
+código, como constante em `politica.py`, são as decisões da spec que o arquivo
+não traz: quais categorias o acréscimo de viagem amplia (AMB-022) e qual
+categoria marca viagem (AMB-007).
+
+`politica.resolver(tabela, centro_custo)` devolve um `Politica` com os limites
+já mesclados (RN-016). O motor recebe esse objeto e não sabe que existe centro
+de custo. Foi a mesma separação que deixou a v3 como um objeto passado por
+parâmetro: a troca da v3 pela v4 não mexe na lógica dos passos do motor.
 
 ## 5. Decisões técnicas
 
@@ -101,6 +118,21 @@ quem só olhasse se o arquivo existe acharia que deu certo.
 `json.dumps(..., ensure_ascii=False, indent=2)`, chaves sempre na mesma ordem e
 nenhum horário na saída.
 
+### DT-006: busca de cotação
+
+As taxas de cada moeda ficam numa lista ordenada por data. A cotação de uma
+despesa é a de maior data menor ou igual à data da despesa (`bisect`). Descartei
+completar os dias faltantes no carregamento, que esconderia de onde veio a taxa
+e impediria a observação `COTACAO_DE_DATA_ANTERIOR`.
+
+### DT-007: arquivos padrão relativos ao projeto
+
+Sem `--politica` e `--cambio`, a CLI usa `exemplos/envelope/politica-v4.json` e
+`exemplos/envelope/cambio.json` relativos à raiz do projeto (a pasta acima de
+`src/`), e não à pasta de onde o comando foi chamado. Assim o comando fixo
+funciona de qualquer lugar. Descartei variável de ambiente, que mais uma vez
+dependeria de terminal (o problema do Windows na T-012).
+
 ## 6. Testes
 
 - A maioria é teste unitário do `motor.avaliar`, com a entrada montada em memória.
@@ -112,12 +144,14 @@ nenhum horário na saída.
 - Cada linha da tabela 7.1 da spec vira um teste no arquivo da regra indicada.
 - Quando um teste fixa uma decisão de ambiguidade, a docstring cita o AMB.
 - `tests/conftest.py` tem os helpers `despesa(...)` e `avaliar(...)` para montar entradas curtas.
+  Desde a v4, `avaliar` lê o `politica-v4.json` real e aceita `centro_custo=...`;
+  sem ele, vale o padrão. Os testes de câmbio montam a tabela de taxas em memória.
 
 ## 7. Riscos
 
 | Risco | Chance | Plano |
 |---|---|---|
 | O envelope do Dia 2 muda a regra de viagem ou de duplicata | alta | cada regra é um passo isolado: spec, DECISIONS, task, passo do motor |
-| O envelope muda limites ou valores | média | editar `POLITICA_V3` ou criar uma v4 |
+| O envelope muda limites ou valores | média | aconteceu (v4): a política foi para arquivo e `POLITICA_V3` saiu |
 | O envelope cria campo novo na entrada | média | `entrada.py` e `Despesa`, com o campo opcional para não quebrar o exemplo |
 | Caso oculto com número vindo como texto | baixa | já cai na RN-014 como entrada inválida |
